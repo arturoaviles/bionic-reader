@@ -8,7 +8,7 @@
 use std::ops::Range;
 use std::str;
 
-use pulldown_cmark::{BrokenLink, Event, Options, Parser, RefDefs, Tag};
+use pulldown_cmark::{BrokenLink, Event, LinkType, Options, Parser, RefDefs, Tag};
 
 use crate::Error;
 use crate::segmentation::{FixationEngine, UnicodeSegmenter, WordSegmenter};
@@ -918,10 +918,16 @@ fn markdown_source_edits(
     let mut strong_depth = 0_usize;
     let mut code_depth = 0_usize;
     let mut image_depth = 0_usize;
+    let mut in_autolink = false;
     let mut strong_suffix_to_skip = vec![0; events.len()];
     for (event_index, (event, range)) in events.iter().enumerate() {
         match event {
             Event::Start(Tag::Strong) => strong_depth += 1,
+            Event::Start(Tag::Link {
+                link_type: LinkType::Autolink | LinkType::Email,
+                ..
+            }) => in_autolink = true,
+            Event::End(pulldown_cmark::TagEnd::Link) => in_autolink = false,
             Event::End(pulldown_cmark::TagEnd::Strong) => {
                 strong_depth = strong_depth.saturating_sub(1);
             }
@@ -997,6 +1003,9 @@ fn markdown_source_edits(
                     {
                         let raw_spans = engine.spans(source_text, segmenter);
                         append_emphasis_edits(source, range.start, raw_spans, settings, &mut edits);
+                    } else if in_autolink && settings.format == OutputFormat::Markdown {
+                        // Autolink text is also its destination, and CommonMark does not parse
+                        // emphasis inside `<...>`, so inserted markers would break the link.
                     } else if let Some(mapped) = map_markdown_text(source_text, text) {
                         let raw_spans = spans
                             .iter()
