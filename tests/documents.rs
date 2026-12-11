@@ -294,6 +294,52 @@ fn markdown_keeps_destinations_and_code_unchanged() {
 }
 
 #[test]
+fn markdown_output_keeps_autolinks_intact() {
+    let source = b"See <https://example.test/reading> or <reader@example.test> today";
+    let markdown = settings(InputFormat::Markdown, OutputFormat::Markdown);
+    let output = render(source, &markdown, true).expect("render Markdown autolinks");
+    let text = String::from_utf8(output.clone()).expect("Markdown remains UTF-8");
+    assert!(text.contains("<https://example.test/reading>"), "{text}");
+    assert!(text.contains("<reader@example.test>"), "{text}");
+    assert!(text.contains("**Se**e"), "{text}");
+    assert!(text.contains("**tod**ay"), "{text}");
+    let html = render(
+        &output,
+        &settings(InputFormat::Markdown, OutputFormat::Html),
+        false,
+    )
+    .expect("render exported Markdown");
+    let html = String::from_utf8(html).expect("HTML is UTF-8");
+    assert!(
+        html.contains("href=\"https://example.test/reading\""),
+        "{html}"
+    );
+    assert!(
+        html.contains("href=\"mailto:reader@example.test\""),
+        "{html}"
+    );
+
+    let every_third = Settings {
+        every: 3,
+        ..markdown
+    };
+    let output = render(source, &every_third, true).expect("render with word frequency");
+    let text = String::from_utf8(output).expect("Markdown remains UTF-8");
+    let html = render(
+        source,
+        &Settings {
+            format: OutputFormat::Html,
+            ..every_third
+        },
+        true,
+    )
+    .expect("render HTML with word frequency");
+    let html = String::from_utf8(html).expect("HTML is UTF-8");
+    assert!(html.contains("<strong>tod</strong>ay"), "{html}");
+    assert!(text.contains("**tod**ay"), "{text}");
+}
+
+#[test]
 fn markdown_entity_and_escape_source_spelling_survives_emphasis_edits() {
     let options = Settings {
         input_format: InputFormat::Markdown,
