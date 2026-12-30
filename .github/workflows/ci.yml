@@ -396,7 +396,9 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # Homebrew no longer publishes current Intel macOS Rust/LLVM bottles.
+    # Preserve the actual dependency and source install instead of skipping it.
+    timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 360 || 30 }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_ANALYTICS: '1'
@@ -779,8 +781,10 @@ jobs:
         run: |
           rustup toolchain install 1.85.1 --profile minimal --component rustfmt --component clippy
           rustup default 1.85.1
-      - name: Install fish
-        run: brew install fish
+      - name: Install pinned upstream fish for both macOS architectures
+        run: |
+          fish_bin_dir=$(scripts/install-macos-fish.sh "$RUNNER_TEMP/bionic-fish")
+          echo "$fish_bin_dir" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |

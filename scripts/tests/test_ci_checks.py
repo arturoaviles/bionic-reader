@@ -13,7 +13,7 @@ policy = runpy.run_path(str(ROOT / "scripts/check-ci-policy.py"))
 
 class GateTests(unittest.TestCase):
     def test_failure_cancellation_and_skips_fail_closed(self):
-        for result in ("failure", "cancelled", "skipped", None):
+        for result in ("failure", "cancelled", "abandoned", "skipped", None):
             with self.subTest(result=result), self.assertRaises(ValueError):
                 gate({"matrix": {"result": result}}, {"matrix"})
 
