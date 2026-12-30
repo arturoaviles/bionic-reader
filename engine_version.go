@@ -4,4 +4,4 @@ package bionicreader
 // Version is the Cargo-owned package and embedded-engine version.
 const Version = "0.3.0"
 
-const engineSHA256 = "875f71ea626be2fa5d0be61859ed3507ac545bad704c3d2c6d9c76e3ec9a3ad0"
+const engineSHA256 = "7fa99624c632c40a8960de4025192dd2ee51d454fcba5f1c70cd1bbfa37517af"
