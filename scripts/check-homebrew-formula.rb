@@ -3,7 +3,12 @@
 require "formulary"
 
 formula_path = Pathname.new(__dir__).parent/"Formula/bionic-reader.rb"
-formula = Formulary.factory(formula_path, :head)
+# Homebrew 7 no longer resolves arbitrary paths through Formulary.factory.
+# Resolve the fully qualified formula from the temporary local tap instead.
+formula = Formulary.factory(ARGV.fetch(0), :head)
+unless formula.path.read == formula_path.read
+  raise "Fetch compatibility must exercise the repository source formula"
+end
 commands = []
 formula.define_singleton_method(:system) { |*arguments| commands << arguments }
 
