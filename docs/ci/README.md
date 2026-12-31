@@ -13,8 +13,9 @@ Homebrew core may not have Intel Rust or LLVM bottles. The Intel source smoke
 checks out the official immutable core revision from that keg's install receipt,
 checks the native compiler and dependency linkage, and dry-runs the unmodified
 source formula before doing the real install, CLI/asset tests and uninstall.
-Dependency installation or upgrade in that plan fails early rather than building
-LLVM for hours. This tests source installation against the runner's installed
+The plan permits only an OpenSSL 3 patch upgrade if the runner's installed
+version is behind its Rust receipt snapshot. All other dependency changes fail
+early rather than building LLVM for hours. This tests source installation against the runner's installed
 Homebrew dependency snapshot; Linux and Apple Silicon continue to test against
 current Homebrew core. Missing or invalid receipts, unresolved dependencies,
 failed installation, and cancellations all fail the gate. The published formula,

@@ -156,10 +156,7 @@ if [[ $mode == source && ${HOMEBREW_CI_CHECK_PLAN:-} == 1 ]]; then
     exit 1
   fi
   printf '%s\n' "$plan"
-  if grep -Eiq 'Would (install|upgrade) [0-9]+ dependenc|homebrew/core .*would build from source' <<< "$plan"; then
-    printf 'The installed Rust snapshot does not satisfy the source formula dependencies.\n' >&2
-    exit 1
-  fi
+  python3 scripts/check-homebrew-plan.py "$tap_spec/$formula_name" <<< "$plan"
 fi
 install_attempted=1
 "$brew_bin" install "${install_flags[@]}" "$tap_spec/$formula_name"

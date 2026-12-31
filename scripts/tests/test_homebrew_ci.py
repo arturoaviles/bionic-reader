@@ -2,6 +2,7 @@
 
 import json
 import os
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -77,6 +78,46 @@ class IntelHomebrewTests(unittest.TestCase):
                     )
                     self.assertNotIn("unexpected git call", result.stderr)
                     self.assertNotIn("unexpected brew call", result.stderr)
+
+
+class IntelHomebrewPlanTests(unittest.TestCase):
+    formula = "arturoaviles/bionic-reader-homebrew-ci-123/bionic-reader"
+    install = f"==> Would install 1 formula:\n{formula} HEAD\n"
+    openssl = (
+        "==> Would upgrade 1 dependency for bionic-reader:\n"
+        "openssl@3 3.6.3 -> 3.6.4\n"
+        "==> 1 homebrew/core formula that would build from source\n"
+        "openssl@3\n"
+    )
+
+    def test_no_dependency_changes_or_openssl_patch(self):
+        check = runpy.run_path(str(ROOT / "scripts/check-homebrew-plan.py"))[
+            "check_plan"
+        ]
+        for plan in (self.install, self.install + self.openssl):
+            with self.subTest(plan=plan):
+                check(plan, self.formula)
+                check(plan.replace("==>", "\033[34m==>\033[0m"), self.formula)
+
+    def test_unexpected_changes_are_rejected(self):
+        check = runpy.run_path(str(ROOT / "scripts/check-homebrew-plan.py"))[
+            "check_plan"
+        ]
+        for plan in (
+            "",
+            self.install.replace(self.formula, "different/formula"),
+            self.install + self.openssl.replace("openssl@3", "rust"),
+            self.install + self.openssl.replace("3.6.4", "3.7.0"),
+            self.install + self.openssl.replace("3.6.4", "3.6.2"),
+            self.install + self.openssl.replace("Would upgrade", "Would install"),
+            self.install + self.openssl.replace("1 dependency", "2 dependencies"),
+            self.install + self.openssl.replace("source\nopenssl@3", "source\nllvm"),
+            self.install + self.openssl + self.openssl,
+            self.install
+            + "==> 1 homebrew/core formula that would build from source\nllvm\n",
+        ):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                check(plan, self.formula)
 
 
 if __name__ == "__main__":
