@@ -52,16 +52,16 @@ jobs:
           - runner: ubuntu-24.04
             go: '1.25.0'
           - runner: ubuntu-24.04
-            go: '1.27.3'
+            go: '1.27.5'
             race: true
           - runner: ubuntu-24.04-arm
-            go: '1.27.3'
+            go: '1.27.5'
           - runner: macos-15
-            go: '1.27.3'
+            go: '1.27.5'
           - runner: macos-15-intel
-            go: '1.27.3'
+            go: '1.27.5'
           - runner: windows-2025
-            go: '1.27.3'
+            go: '1.27.5'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -396,7 +396,9 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # Intel macOS runners have a preinstalled native Homebrew Rust toolchain,
+    # but current core metadata can force an hours-long unbottled LLVM/Rust rebuild.
+    timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 60 || 30 }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_ANALYTICS: '1'
@@ -426,10 +428,12 @@ jobs:
         run: |
           scripts/build-local-archive.sh
           scripts/check-homebrew-install.sh
-      - name: Check source formula fetch compatibility
-        run: HOMEBREW_DEVELOPER=1 brew ruby scripts/check-homebrew-formula.rb
-      - name: Install the repository source formula from main
+      - name: Check source formula fetch compatibility and install from main
+        if: matrix.runner != 'macos-15-intel'
         run: scripts/check-homebrew-install.sh --source
+      - name: Install from main with the runner's native Homebrew Rust snapshot
+        if: matrix.runner == 'macos-15-intel'
+        run: scripts/check-homebrew-intel-source.sh
 
   snap-local:
     name: Local Snap build, install, and use
@@ -781,8 +785,10 @@ jobs:
         run: |
           rustup toolchain install 1.85.1 --profile minimal --component rustfmt --component clippy
           rustup default 1.85.1
-      - name: Install fish
-        run: brew install fish
+      - name: Install pinned upstream fish for both macOS architectures
+        run: |
+          fish_bin_dir=$(scripts/install-macos-fish.sh "$RUNNER_TEMP/bionic-fish")
+          echo "$fish_bin_dir" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
@@ -912,9 +918,12 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # Spread the nine combinations across runner types instead of requesting
+      # three macOS runners at once. A missing runner still fails the gate.
+      max-parallel: 3
       matrix:
-        runner: [ubuntu-24.04, macos-15, windows-2025]
         node: ['22', '24', '26']
+        runner: [ubuntu-24.04, macos-15, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

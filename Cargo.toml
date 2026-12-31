@@ -50,7 +50,7 @@ clap_complete = { version = "4.5", optional = true }
 icu_segmenter = "=2.1.2"
 libc = { version = "0.2", optional = true }
 portable-pty = { version = "0.9", optional = true }
-pulldown-cmark = { version = "=0.13.5", default-features = false, features = ["html"] }
+pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"] }
 serde = { version = "1", features = ["derive"] }
 shell-words = { version = "1", optional = true }
 signal-hook = { version = "0.4", optional = true }

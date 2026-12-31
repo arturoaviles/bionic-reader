@@ -93,11 +93,15 @@ esac
 
 tap_attempted=0
 install_attempted=0
+formula_trusted=0
 cleanup() {
   local status=$?
   trap - EXIT
   if ((install_attempted)) && "$brew_bin" list --formula "$formula_name" >/dev/null 2>&1; then
     "$brew_bin" uninstall --formula "$formula_name" || status=1
+  fi
+  if ((formula_trusted)); then
+    "$brew_bin" untrust --formula "$tap_spec/$formula_name" || status=1
   fi
   if ((tap_attempted)) && "$brew_bin" tap | grep -Fqx -- "$tap_spec"; then
     "$brew_bin" untap "$tap_spec" || status=1
@@ -135,6 +139,25 @@ git -C "$tap_repo_dir" -c user.name='Bionic Reader CI' -c user.email='ci@localho
 export HOMEBREW_NO_AUTO_UPDATE=1
 tap_attempted=1
 "$brew_bin" tap "$tap_spec" "$tap_repo_dir"
+if [[ $mode == source ]]; then
+  # Loading through brew ruby is not an explicit install, so Homebrew 7
+  # requires trust. Grant it only to our temporary formula and revoke it below.
+  if "$brew_bin" command trust >/dev/null 2>&1; then
+    "$brew_bin" command untrust >/dev/null
+    "$brew_bin" trust --formula "$tap_spec/$formula_name"
+    formula_trusted=1
+  fi
+  HOMEBREW_DEVELOPER=1 "$brew_bin" ruby scripts/check-homebrew-formula.rb "$tap_spec/$formula_name"
+fi
+if [[ $mode == source && ${HOMEBREW_CI_CHECK_PLAN:-} == 1 ]]; then
+  # Fail early instead of consuming the hosted runner's six-hour limit.
+  if ! plan=$("$brew_bin" install --dry-run "${install_flags[@]}" "$tap_spec/$formula_name" 2>&1); then
+    printf '%s\n' "$plan" >&2
+    exit 1
+  fi
+  printf '%s\n' "$plan"
+  python3 scripts/check-homebrew-plan.py "$tap_spec/$formula_name" <<< "$plan"
+fi
 install_attempted=1
 "$brew_bin" install "${install_flags[@]}" "$tap_spec/$formula_name"
 HOMEBREW_DEVELOPER=1 "$brew_bin" test "$tap_spec/$formula_name"
@@ -159,6 +182,10 @@ install_attempted=0
 if "$brew_bin" list --formula "$formula_name" >/dev/null 2>&1; then
   printf 'Homebrew uninstall left the test formula installed: %s\n' "$formula_name" >&2
   exit 1
+fi
+if ((formula_trusted)); then
+  "$brew_bin" untrust --formula "$tap_spec/$formula_name"
+  formula_trusted=0
 fi
 "$brew_bin" untap "$tap_spec"
 tap_attempted=0

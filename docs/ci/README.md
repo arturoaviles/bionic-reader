@@ -6,6 +6,21 @@ cancellation, missing jobs and unexpected skips block it. Attestation is explici
 excluded because it runs only on trusted main pushes. `make ci-policy-check`
 prevents new PR jobs from silently escaping aggregation.
 
+### Intel Homebrew source smoke
+
+The Intel macOS hosted image includes a native Homebrew Rust keg, while current
+Homebrew core may not have Intel Rust or LLVM bottles. The Intel source smoke
+checks out the official immutable core revision from that keg's install receipt,
+checks the native compiler and dependency linkage, and dry-runs the unmodified
+source formula before doing the real install, CLI/asset tests and uninstall.
+The plan permits only an OpenSSL 3 patch upgrade if the runner's installed
+version is behind its Rust receipt snapshot. All other dependency changes fail
+early rather than building LLVM for hours. This tests source installation against the runner's installed
+Homebrew dependency snapshot; Linux and Apple Silicon continue to test against
+current Homebrew core. Missing or invalid receipts, unresolved dependencies,
+failed installation, and cancellations all fail the gate. The published formula,
+archive smoke, and legacy/modern source fetch assertions are unchanged.
+
 ## Local tools
 
 Install Rust through rustup; the project toolchain file selects 1.85.1. Install
