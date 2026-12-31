@@ -396,9 +396,9 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
-    # Homebrew no longer publishes current Intel macOS Rust/LLVM bottles.
-    # Preserve the actual dependency and source install instead of skipping it.
-    timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 360 || 30 }}
+    # Intel macOS runners have a preinstalled native Homebrew Rust toolchain,
+    # but current core metadata can force an hours-long unbottled LLVM/Rust rebuild.
+    timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 60 || 30 }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_ANALYTICS: '1'
@@ -429,7 +429,11 @@ jobs:
           scripts/build-local-archive.sh
           scripts/check-homebrew-install.sh
       - name: Check source formula fetch compatibility and install from main
+        if: matrix.runner != 'macos-15-intel'
         run: scripts/check-homebrew-install.sh --source
+      - name: Install from main with the runner's native Homebrew Rust snapshot
+        if: matrix.runner == 'macos-15-intel'
+        run: scripts/check-homebrew-intel-source.sh
 
   snap-local:
     name: Local Snap build, install, and use
@@ -914,9 +918,12 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # Spread the nine combinations across runner types instead of requesting
+      # three macOS runners at once. A missing runner still fails the gate.
+      max-parallel: 3
       matrix:
-        runner: [ubuntu-24.04, macos-15, windows-2025]
         node: ['22', '24', '26']
+        runner: [ubuntu-24.04, macos-15, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

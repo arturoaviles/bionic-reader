@@ -149,6 +149,18 @@ if [[ $mode == source ]]; then
   fi
   HOMEBREW_DEVELOPER=1 "$brew_bin" ruby scripts/check-homebrew-formula.rb "$tap_spec/$formula_name"
 fi
+if [[ $mode == source && ${HOMEBREW_CI_CHECK_PLAN:-} == 1 ]]; then
+  # Fail early instead of consuming the hosted runner's six-hour limit.
+  if ! plan=$("$brew_bin" install --dry-run "${install_flags[@]}" "$tap_spec/$formula_name" 2>&1); then
+    printf '%s\n' "$plan" >&2
+    exit 1
+  fi
+  printf '%s\n' "$plan"
+  if grep -Eiq 'Would (install|upgrade) [0-9]+ dependenc|homebrew/core .*would build from source' <<< "$plan"; then
+    printf 'The installed Rust snapshot does not satisfy the source formula dependencies.\n' >&2
+    exit 1
+  fi
+fi
 install_attempted=1
 "$brew_bin" install "${install_flags[@]}" "$tap_spec/$formula_name"
 HOMEBREW_DEVELOPER=1 "$brew_bin" test "$tap_spec/$formula_name"
